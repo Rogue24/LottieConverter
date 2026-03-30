@@ -48,6 +48,11 @@ enum LottieConverterError: LocalizedError {
     case missingJSONFiles
     case invalidImagesDirectory(URL)
     case archiveCommandFailed(command: String, output: String)
+    case invalidArchive(String)
+    case unsupportedArchiveFeature(String)
+    case unsafeArchivePath(String)
+    case compressionFailed
+    case decompressionFailed
 
     var errorDescription: String? {
         switch self {
@@ -63,6 +68,16 @@ enum LottieConverterError: LocalizedError {
             return "images 路径不是目录: \(url.path)"
         case .archiveCommandFailed(let command, let output):
             return "归档命令失败: \(command)\(output.isEmpty ? "" : "\n\(output)")"
+        case .invalidArchive(let message):
+            return "ZIP 文件无效: \(message)"
+        case .unsupportedArchiveFeature(let message):
+            return "ZIP 文件包含暂不支持的特性: \(message)"
+        case .unsafeArchivePath(let path):
+            return "ZIP 内路径不安全: \(path)"
+        case .compressionFailed:
+            return "压缩失败"
+        case .decompressionFailed:
+            return "解压失败"
         }
     }
 }
