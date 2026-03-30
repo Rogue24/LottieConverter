@@ -19,6 +19,9 @@ struct ZipHandler: ZipHandling {
         let fileHandle = try FileHandle(forWritingTo: destinationArchiveURL)
         defer { try? fileHandle.close() }
 
+        // 手写 ZIP 的关键点是两段结构：
+        // 1. 每个文件前面的 local file header
+        // 2. 文件尾部汇总所有条目的 central directory
         var centralDirectory = Data()
         var localHeaderOffset: UInt32 = 0
 
@@ -30,6 +33,7 @@ struct ZipHandler: ZipHandling {
 
             let compressionMethod: UInt16
             let payload: Data
+            // 如果压缩后反而更大，就按 ZIP 规范直接存原文。
             if compressedData.count < fileData.count {
                 compressionMethod = 8
                 payload = compressedData
@@ -101,7 +105,9 @@ struct ZipHandler: ZipHandling {
     }
 
     func unzipArchive(at archiveURL: URL, to destinationDirectoryURL: URL) throws {
-        let archiveData = try Data(contentsOf: archiveURL, options: .mappedIfSafe)
+        let archiveData = try Data(contentsOf: archiveURL)
+        // 先从 central directory 拿到完整目录表，再回头逐条定位本地文件头，
+        // 这样比从头顺扫 local header 更稳，也更方便做一致性校验。
         let centralDirectory = try Self.readCentralDirectory(from: archiveData)
         try FileManager.default.createDirectory(at: destinationDirectoryURL, withIntermediateDirectories: true)
 
@@ -130,6 +136,7 @@ struct ZipHandler: ZipHandling {
                 throw LottieConverterError.unsupportedArchiveFeature("compression method \(entry.compressionMethod)")
             }
 
+            // 同时校验大小和 CRC32，避免把损坏归档静默解出来。
             guard fileData.count == entry.uncompressedSize else {
                 throw LottieConverterError.invalidArchive("文件大小与 central directory 不一致: \(entry.fileName)")
             }
@@ -214,6 +221,8 @@ struct ZipHandler: ZipHandling {
             &stream,
             Z_DEFAULT_COMPRESSION,
             Z_DEFLATED,
+            // 负数 windowBits 表示读写“裸 deflate”流。
+            // ZIP 容器自己管理头和校验，所以这里不能写 zlib/gzip 头。
             -MAX_WBITS,
             MAX_MEM_LEVEL,
             Z_DEFAULT_STRATEGY,
@@ -267,6 +276,7 @@ struct ZipHandler: ZipHandling {
         var stream = z_stream()
         let status = inflateInit2_(
             &stream,
+            // 解压时也按裸 deflate 读取，和 ZIP entry 的存储格式对应。
             -MAX_WBITS,
             ZLIB_VERSION,
             Int32(MemoryLayout<z_stream>.size)
@@ -316,6 +326,7 @@ struct ZipHandler: ZipHandling {
     }
 
     private static func readCentralDirectory(from archiveData: Data) throws -> ZIPCentralDirectory {
+        // ZIP 的目录表在文件尾部，所以先找 EOCD，再反推出 central directory 区间。
         let endOfCentralDirectoryOffset = try findEndOfCentralDirectory(in: archiveData)
         let entryCount = Int(archiveData.readUInt16LE(at: endOfCentralDirectoryOffset + 10))
         let centralDirectorySize = Int(archiveData.readUInt32LE(at: endOfCentralDirectoryOffset + 12))
@@ -338,6 +349,7 @@ struct ZipHandler: ZipHandling {
             }
 
             let generalPurposeBitFlag = archiveData.readUInt16LE(at: cursor + 8)
+            // 先明确拒绝我们没有实现的特性，避免后续把数据按错误方式解读。
             if generalPurposeBitFlag & 0x0001 != 0 {
                 throw LottieConverterError.unsupportedArchiveFeature("暂不支持加密 ZIP")
             }

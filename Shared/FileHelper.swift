@@ -48,4 +48,24 @@ enum FileHelper {
             url.pathExtension == "json" && isRegularFile(url)
         }
     }
+
+    static func withSecurityScopedAccess<T>(to urls: [URL], _ body: () throws -> T) rethrows -> T {
+        // Finder / App Sandbox 下，同一路径可能被多次传入；
+        // 这里先去重，再统一成对地 start/stopAccessing。
+        let uniqueURLs = Array(
+            Dictionary(
+                urls.map { ($0.standardizedFileURL.path, $0.standardizedFileURL) },
+                uniquingKeysWith: { current, _ in current }
+            ).values
+        )
+
+        let accessedURLs = uniqueURLs.filter { $0.startAccessingSecurityScopedResource() }
+        defer {
+            for url in accessedURLs.reversed() {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        return try body()
+    }
 }
