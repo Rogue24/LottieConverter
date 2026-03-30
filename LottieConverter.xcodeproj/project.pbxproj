@@ -35,6 +35,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		00360B162F7A6FF800A476F3 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		AA0000000000000000000001 /* LottieConverter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LottieConverter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000002 /* LottieFinderExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LottieFinderExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -78,6 +79,7 @@
 		AA0000000000000000000020 = {
 			isa = PBXGroup;
 			children = (
+				00360B162F7A6FF800A476F3 /* README.md */,
 				AA0000000000000000000010 /* LottieConverter */,
 				AA0000000000000000000011 /* LottieFinderExtension */,
 				AA0000000000000000000012 /* Shared */,
@@ -356,7 +358,7 @@
 				DEVELOPMENT_TEAM = FH4WHYK8ZQ;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Config/LottieConverter-Info.plist;
+				INFOPLIST_FILE = "Config/LottieConverter-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -385,7 +387,7 @@
 				DEVELOPMENT_TEAM = FH4WHYK8ZQ;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Config/LottieConverter-Info.plist;
+				INFOPLIST_FILE = "Config/LottieConverter-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -412,7 +414,7 @@
 				DEVELOPMENT_TEAM = FH4WHYK8ZQ;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Config/LottieFinderExtension-Info.plist;
+				INFOPLIST_FILE = "Config/LottieFinderExtension-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../../Frameworks",
@@ -439,7 +441,7 @@
 				DEVELOPMENT_TEAM = FH4WHYK8ZQ;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Config/LottieFinderExtension-Info.plist;
+				INFOPLIST_FILE = "Config/LottieFinderExtension-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../../Frameworks",
