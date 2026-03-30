@@ -1,3 +1,6 @@
 .DS_Store
 .derivedData/
 .swiftcache/
+build/
+.build
+.swiftpm
