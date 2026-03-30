@@ -5,6 +5,8 @@
 - a standard Lottie asset folder
 - a `.lottie` archive file
 
+![example](https://github.com/Rogue24/JPCover/raw/master/LottieConverter/example.gif)
+
 The project is implemented in Swift and uses a Finder Sync extension. The host app has no main UI and only exists to contain and launch the extension.
 
 ## What It Does
