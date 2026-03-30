@@ -1,30 +1,13 @@
-//
-//  AppDelegate.swift
-//  LottieConverter
-//
-//  Created by aa on 2026/3/29.
-//
-
 import Cocoa
 
 @main
-class AppDelegate: NSObject, NSApplicationDelegate {
-
-    
-
-
-    func applicationDidFinishLaunching(_ aNotification: Notification) {
-        // Insert code here to initialize your application
-    }
-
-    func applicationWillTerminate(_ aNotification: Notification) {
-        // Insert code here to tear down your application
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // 这个宿主 App 只负责承载 Finder Sync Extension，不需要任何可见 UI。
+        NSApp.setActivationPolicy(.prohibited)
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
-        return true
+        true
     }
-
-
 }
-
