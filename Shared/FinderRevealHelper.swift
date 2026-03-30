@@ -1,3 +1,10 @@
+//
+//  FinderRevealHelper.swift
+//  LottieConverter
+//
+//  Created by aa on 2026/03/30.
+//
+
 import AppKit
 import Foundation
 

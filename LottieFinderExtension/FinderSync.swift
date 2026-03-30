@@ -1,3 +1,10 @@
+//
+//  FinderSync.swift
+//  LottieFinderExtension
+//
+//  Created by aa on 2026/03/30.
+//
+
 import AppKit
 import FinderSync
 import OSLog
