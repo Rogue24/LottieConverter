@@ -94,6 +94,8 @@ If you see a permission-related error, make sure the app and extension have been
 - 标准 Lottie 资源文件夹
 - `.lottie` 归档文件
 
+![example](https://github.com/Rogue24/JPCover/raw/master/LottieConverter/example.gif)
+
 项目使用 Swift 实现，基于 Finder Sync Extension。宿主 App 本身没有主界面，只用于承载和启动扩展。
 
 ## 功能简介
