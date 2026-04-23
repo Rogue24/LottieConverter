@@ -11,32 +11,52 @@ import OSLog
 
 final class FinderSync: FIFinderSync {
     private let controller = FIFinderSyncController.default()
+    private let authorizedFolderStore = AuthorizedFolderStore()
     private let converter = LottieConverterService()
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.zhoujianping.LottieFinderExtension", category: "FinderSync")
+    private let monitoredFolderAccess = MonitoredFolderAccess()
 
     private var pendingSelection: [URL] = []
 
     override init() {
         super.init()
+        reloadMonitoredFolders()
 
-        // 监控根目录，尽量让右键菜单在 Finder 的常见位置都能出现。
-        controller.directoryURLs = [URL(fileURLWithPath: "/", isDirectory: true)]
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleAuthorizedFoldersDidChange(_:)),
+            name: AuthorizedFolderStore.authorizedFoldersDidChangeNotification,
+            object: AuthorizedFolderStore.authorizedFoldersDidChangeObject,
+            suspensionBehavior: .deliverImmediately
+        )
+    }
+
+    deinit {
+        DistributedNotificationCenter.default().removeObserver(self)
     }
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         let selection = currentSelection(for: menuKind)
+        logger.info("请求 Finder 菜单: kind=\(self.menuKindDescription(menuKind), privacy: .public), selectionCount=\(selection.count, privacy: .public), selection=\(selection.map(\.path).joined(separator: " | "), privacy: .public)")
+
         // Finder 给到的 URL 在扩展里不一定始终可读，这里先临时开启访问，
         // 仅用于判断哪些项真的支持转换，避免菜单误显示。
         let convertibleItems = SecurityScopedAccessSession.withAccess(to: selection) {
-            selection.filter { converter.itemKind(for: $0) != nil }
+            selection.filter { url in
+                let kind = converter.itemKind(for: url)
+                logger.info("检查 Finder 选中项: \(url.path, privacy: .public), kind=\(String(describing: kind), privacy: .public)")
+                return kind != nil
+            }
         }
 
         guard !convertibleItems.isEmpty else {
             pendingSelection = []
+            logger.info("没有可转换项目，不显示 Finder 菜单。")
             return nil
         }
 
         pendingSelection = convertibleItems
+        logger.info("显示 Finder 菜单: \(convertibleItems.map(\.path).joined(separator: " | "), privacy: .public)")
 
         let menu = NSMenu(title: "")
         let item = NSMenuItem(
@@ -47,6 +67,14 @@ final class FinderSync: FIFinderSync {
         item.target = self
         menu.addItem(item)
         return menu
+    }
+
+    override func beginObservingDirectory(at url: URL) {
+        logger.info("开始观察 Finder 目录: \(url.path, privacy: .public)")
+    }
+
+    override func endObservingDirectory(at url: URL) {
+        logger.info("结束观察 Finder 目录: \(url.path, privacy: .public)")
     }
 
     @objc
@@ -90,10 +118,31 @@ final class FinderSync: FIFinderSync {
             }
 
             return []
-        case .contextualMenuForContainer, .toolbarItemMenu:
-            return []
+        case .toolbarItemMenu:
+            if let selectedURLs = controller.selectedItemURLs(), !selectedURLs.isEmpty {
+                return selectedURLs
+            }
+
+            return controller.targetedURL().map { [$0] } ?? []
+        case .contextualMenuForContainer:
+            return controller.targetedURL().map { [$0] } ?? []
         @unknown default:
             return []
+        }
+    }
+
+    private func menuKindDescription(_ menuKind: FIMenuKind) -> String {
+        switch menuKind {
+        case .contextualMenuForItems:
+            return "contextualMenuForItems"
+        case .contextualMenuForContainer:
+            return "contextualMenuForContainer"
+        case .contextualMenuForSidebar:
+            return "contextualMenuForSidebar"
+        case .toolbarItemMenu:
+            return "toolbarItemMenu"
+        @unknown default:
+            return "unknown"
         }
     }
 
@@ -108,6 +157,19 @@ final class FinderSync: FIFinderSync {
         default:
             return "Convert Lottie Items"
         }
+    }
+
+    @objc
+    private func handleAuthorizedFoldersDidChange(_ notification: Notification) {
+        reloadMonitoredFolders()
+    }
+
+    private func reloadMonitoredFolders() {
+        let folders = authorizedFolderStore.loadFolders().map(\.url)
+        monitoredFolderAccess.replace(with: folders)
+        controller.directoryURLs = Set(monitoredFolderAccess.urls)
+
+        logger.info("Finder 扩展已加载 \(self.monitoredFolderAccess.urls.count, privacy: .public) 个监控目录: \(self.monitoredFolderAccess.urls.map(\.path).joined(separator: " | "), privacy: .public)")
     }
 }
 
@@ -146,5 +208,42 @@ private final class SecurityScopedAccessSession {
         return try withExtendedLifetime(session) {
             try body()
         }
+    }
+}
+
+private final class MonitoredFolderAccess {
+    private(set) var urls: [URL] = []
+    private var scopedURLs: [URL] = []
+    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.zhoujianping.LottieFinderExtension", category: "FinderSync")
+
+    func replace(with newURLs: [URL]) {
+        stopAccessingAll()
+
+        urls = newURLs.map(\.standardizedFileURL)
+
+        var accessedURLs: [URL] = []
+        for url in urls {
+            let accessed = url.startAccessingSecurityScopedResource()
+            logger.info("准备监控授权目录: \(url.path, privacy: .public), securityScope=\(accessed, privacy: .public)")
+
+            if accessed {
+                accessedURLs.append(url)
+            }
+        }
+
+        scopedURLs = accessedURLs
+    }
+
+    deinit {
+        stopAccessingAll()
+    }
+
+    private func stopAccessingAll() {
+        for url in scopedURLs.reversed() {
+            url.stopAccessingSecurityScopedResource()
+        }
+
+        scopedURLs = []
+        urls = []
     }
 }

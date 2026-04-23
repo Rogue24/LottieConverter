@@ -23,7 +23,7 @@ final class LottieConverterService {
     }
 
     func itemKind(for url: URL) -> LottieItemKind? {
-        if FileHelper.isRegularFile(url), url.pathExtension == "lottie" {
+        if url.pathExtension.localizedCaseInsensitiveCompare("lottie") == .orderedSame {
             return .lottieFile
         }
 

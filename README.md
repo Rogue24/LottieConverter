@@ -7,7 +7,7 @@
 
 ![example](https://github.com/Rogue24/JPCover/raw/master/LottieConverter/example.gif)
 
-The project is implemented in Swift and uses a Finder Sync extension. The host app has no main UI and only exists to contain and launch the extension.
+The project is implemented in Swift and uses a Finder Sync extension. The host app now launches with a visible main window for setup, folder authorization, and review guidance.
 
 ## What It Does
 
@@ -48,9 +48,10 @@ It also supports:
 1. Open LottieConverter.xcodeproj in Xcode.
 2. Select the `LottieConverter` scheme.
 3. Build and run the app once.
-4. Enable the Finder extension in System Settings.
+4. In the main window, authorize one or more folders for Finder integration.
+5. Enable the Finder extension in System Settings.
    Usually this is under the Extensions section for Finder extensions.
-5. If macOS asks for file access permissions, allow access to the folders you want to convert.
+6. Test the Finder menu inside one of the authorized folders.
 
 If Finder does not show the menu immediately, disable and re-enable the extension, or restart Finder.
 
@@ -58,34 +59,35 @@ If Finder does not show the menu immediately, disable and re-enable the extensio
 
 ### Convert a folder to `.lottie`
 
-1. In Finder, right-click a folder that contains top-level `.json` files.
-2. Choose `Convert to .lottie`.
-3. A new `.lottie` file will be created next to the folder.
+1. In Finder, open one of the folders you previously authorized in the host app.
+2. Right-click a folder that contains top-level `.json` files.
+3. Choose `Convert to .lottie`.
+4. A new `.lottie` file will be created next to the folder.
 
 ### Extract a `.lottie` file
 
-1. In Finder, right-click a `.lottie` file.
-2. Choose `Extract to lottie folder`.
-3. A new folder will be created next to the archive.
+1. In Finder, open one of the folders you previously authorized in the host app.
+2. Right-click a `.lottie` file.
+3. Choose `Extract to lottie folder`.
+4. A new folder will be created next to the archive.
 
 ### Batch conversion
 
-1. Select multiple folders and/or `.lottie` files.
-2. Right-click the selection.
-3. Choose the conversion menu item.
-4. Unsupported items are skipped automatically.
+1. Open one of the folders you previously authorized in the host app.
+2. Select multiple folders and/or `.lottie` files.
+3. Right-click the selection.
+4. Choose the conversion menu item.
+5. Unsupported items are skipped automatically.
 
 ## Permissions
 
-This project runs inside the macOS app sandbox and the Finder extension sandbox. Depending on where your files are located, macOS may ask for permission to access:
+This project runs inside the macOS app sandbox and the Finder extension sandbox. The Finder menu only appears inside folders that the user explicitly authorizes from the host app window.
 
-- Desktop
-- Documents
-- Downloads
-- removable volumes
-- network volumes
+If you see a permission-related error, check the following:
 
-If you see a permission-related error, make sure the app and extension have been enabled and granted access in System Settings.
+- the host app still lists the folder as authorized
+- the Finder extension is enabled in System Settings
+- you are testing inside an authorized folder or one of its subfolders
 
 ---
 
@@ -98,7 +100,7 @@ If you see a permission-related error, make sure the app and extension have been
 
 ![example](https://github.com/Rogue24/JPCover/raw/master/LottieConverter/example.gif)
 
-项目使用 Swift 实现，基于 Finder Sync Extension。宿主 App 本身没有主界面，只用于承载和启动扩展。
+项目使用 Swift 实现，基于 Finder Sync Extension。宿主 App 现在会显示一个主窗口，用来授权目录、展示使用步骤，并引导用户启用扩展。
 
 ## 功能简介
 
@@ -137,9 +139,10 @@ If you see a permission-related error, make sure the app and extension have been
 1. 用 Xcode 打开 LottieConverter.xcodeproj。
 2. 选择 `LottieConverter` scheme。
 3. 先运行一次宿主 App。
-4. 在系统设置中启用 Finder 扩展。
+4. 在主窗口里授权一个或多个要启用 Finder 右键菜单的目录。
+5. 在系统设置中启用 Finder 扩展。
    一般可以在扩展相关设置里找到 Finder 扩展开关。
-5. 如果系统弹出文件访问权限请求，请允许访问你要转换的目录。
+6. 回到 Finder，在已授权目录内测试右键菜单。
 
 如果右键菜单没有马上出现，可以先关闭再重新启用扩展，或者重启 Finder。
 
@@ -147,35 +150,32 @@ If you see a permission-related error, make sure the app and extension have been
 
 ### 文件夹转 `.lottie`
 
-1. 在 Finder 中右键一个包含顶层 `.json` 文件的文件夹。
-2. 选择 `Convert to .lottie`。
-3. 程序会在同目录生成对应的 `.lottie` 文件。
+1. 在 Finder 中进入一个已经在宿主 App 中授权过的目录。
+2. 右键一个包含顶层 `.json` 文件的文件夹。
+3. 选择 `Convert to .lottie`。
+4. 程序会在同目录生成对应的 `.lottie` 文件。
 
 ### `.lottie` 转文件夹
 
-1. 在 Finder 中右键一个 `.lottie` 文件。
-2. 选择 `Extract to lottie folder`。
-3. 程序会在同目录生成对应的解包文件夹。
+1. 在 Finder 中进入一个已经在宿主 App 中授权过的目录。
+2. 右键一个 `.lottie` 文件。
+3. 选择 `Extract to lottie folder`。
+4. 程序会在同目录生成对应的解包文件夹。
 
 ### 批量转换
 
-1. 在 Finder 中多选多个文件夹和/或 `.lottie` 文件。
-2. 右键打开菜单。
-3. 选择转换菜单项。
-4. 不符合条件的项目会自动跳过。
+1. 在 Finder 中进入一个已经在宿主 App 中授权过的目录。
+2. 多选多个文件夹和/或 `.lottie` 文件。
+3. 右键打开菜单。
+4. 选择转换菜单项。
+5. 不符合条件的项目会自动跳过。
 
 ## 权限说明
 
-由于项目运行在 macOS App Sandbox 和 Finder 扩展沙盒中，macOS 可能会要求访问以下位置：
-
-- 桌面
-- 文稿
-- 下载
-- 外接磁盘
-- 网络磁盘
+由于项目运行在 macOS App Sandbox 和 Finder 扩展沙盒中，Finder 右键菜单只会出现在用户显式授权过的目录及其子目录中。
 
 如果遇到权限错误，请检查：
 
-- 宿主 App 是否已运行过
+- 宿主 App 的授权列表里是否仍然包含对应目录
 - Finder 扩展是否已启用
-- 系统设置中是否已经授予对应目录访问权限
+- 当前操作的位置是否位于已授权目录中
