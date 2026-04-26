@@ -11,25 +11,40 @@ import OSLog
 
 final class FinderSync: FIFinderSync {
     private let controller = FIFinderSyncController.default()
-    private let converter = LottieConverterService()
+    private let converter = LottieConverterService(managesSecurityScopedAccess: false)
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.zhoujianping.LottieFinderExtension", category: "FinderSync")
 
     private var pendingSelection: [URL] = []
+    private var authorizedFolderURLs: [URL] = []
+    private var authorizedFolderAccessSession: SecurityScopedAccessSession?
+    private var authorizedFoldersObserver: DarwinNotificationObserver?
 
     override init() {
         super.init()
 
-        // 监控根目录，尽量让右键菜单在 Finder 的常见位置都能出现。
-        controller.directoryURLs = [URL(fileURLWithPath: "/", isDirectory: true)]
+        reloadAuthorizedFolders()
+        authorizedFoldersObserver = DarwinNotificationObserver(name: AuthorizedFolderStore.foldersDidChangeNotificationName) { [weak self] in
+            DispatchQueue.main.async {
+                self?.reloadAuthorizedFolders()
+            }
+        }
     }
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
-        let selection = currentSelection(for: menuKind)
-        // Finder 给到的 URL 在扩展里不一定始终可读，这里先临时开启访问，
-        // 仅用于判断哪些项真的支持转换，避免菜单误显示。
-        let convertibleItems = SecurityScopedAccessSession.withAccess(to: selection) {
-            selection.filter { converter.itemKind(for: $0) != nil }
+        guard !authorizedFolderURLs.isEmpty else {
+            pendingSelection = []
+            return nil
         }
+
+        let selection = currentSelection(for: menuKind)
+            .filter(isAuthorizedURL)
+
+        guard !selection.isEmpty else {
+            pendingSelection = []
+            return nil
+        }
+
+        let convertibleItems = selection.filter { converter.itemKind(for: $0) != nil }
 
         guard !convertibleItems.isEmpty else {
             pendingSelection = []
@@ -56,13 +71,12 @@ final class FinderSync: FIFinderSync {
             return
         }
 
-        // 真正执行批量转换时，需要把权限范围持续到异步任务结束，
-        // 否则 Task 里再去读写文件时很容易触发 Code=257。
-        let securityScope = SecurityScopedAccessSession(urls: selection)
+        // 真正执行批量转换时，需要把授权目录权限范围持续到异步任务结束。
+        let authorizedFolderAccessSession = authorizedFolderAccessSession
 
-        Task.detached(priority: .userInitiated) { [converter, logger, securityScope] in
+        Task.detached(priority: .userInitiated) { [converter, logger, authorizedFolderAccessSession] in
             let report = converter.convertBatch(items: selection)
-            _ = securityScope
+            _ = authorizedFolderAccessSession
 
             for failure in report.failures {
                 logger.error("批量转换失败: \(failure.sourceURL.path, privacy: .public) - \(failure.error.localizedDescription, privacy: .public)")
@@ -97,6 +111,32 @@ final class FinderSync: FIFinderSync {
         }
     }
 
+    private func reloadAuthorizedFolders() {
+        do {
+            let folderURLs = try AuthorizedFolderStore.loadFolderURLs()
+            authorizedFolderURLs = folderURLs
+            authorizedFolderAccessSession = SecurityScopedAccessSession(urls: folderURLs)
+            controller.directoryURLs = Set(folderURLs)
+            logger.info("已加载授权目录数量: \(folderURLs.count, privacy: .public)")
+        } catch {
+            authorizedFolderURLs = []
+            authorizedFolderAccessSession = nil
+            controller.directoryURLs = []
+            logger.error("加载授权目录失败: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func isAuthorizedURL(_ url: URL) -> Bool {
+        let path = url.standardizedFileURL.path
+
+        return authorizedFolderURLs.contains { folderURL in
+            let folderPath = folderURL.standardizedFileURL.path
+            let folderPrefix = folderPath.hasSuffix("/") ? folderPath : "\(folderPath)/"
+
+            return path == folderPath || path.hasPrefix(folderPrefix)
+        }
+    }
+
     private func menuTitle(for urls: [URL]) -> String {
         let kinds = Set(urls.compactMap { converter.itemKind(for: $0) })
 
@@ -118,9 +158,8 @@ private final class SecurityScopedAccessSession {
         var seenPaths = Set<String>()
         var acquiredURLs: [URL] = []
 
-        // 同时为“选中项本身”和“所在目录”申请访问：
-        // 读源文件靠前者，生成新文件/文件夹通常依赖后者。
-        for url in urls.flatMap({ [$0.standardizedFileURL, $0.deletingLastPathComponent().standardizedFileURL] }) {
+        // 这里只打开用户明确授权过的目录 bookmark；目录内项目复用该访问范围。
+        for url in urls.map(\.standardizedFileURL) {
             let path = url.path
             guard seenPaths.insert(path).inserted else {
                 continue
@@ -140,11 +179,4 @@ private final class SecurityScopedAccessSession {
         }
     }
 
-    static func withAccess<T>(to urls: [URL], _ body: () throws -> T) rethrows -> T {
-        // 用 withExtendedLifetime 保证 session 在闭包执行完成前不会被提前释放。
-        let session = SecurityScopedAccessSession(urls: urls)
-        return try withExtendedLifetime(session) {
-            try body()
-        }
-    }
 }

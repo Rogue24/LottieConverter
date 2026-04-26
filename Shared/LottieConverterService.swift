@@ -15,11 +15,17 @@ final class LottieConverterService {
 
     private let fileManager: FileManager
     private let zipHandler: ZipHandling
+    private let managesSecurityScopedAccess: Bool
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.zhoujianping.LottieConverter", category: "LottieConverterService")
 
-    init(fileManager: FileManager = .default, zipHandler: ZipHandling = ZipHandler()) {
+    init(
+        fileManager: FileManager = .default,
+        zipHandler: ZipHandling = ZipHandler(),
+        managesSecurityScopedAccess: Bool = true
+    ) {
         self.fileManager = fileManager
         self.zipHandler = zipHandler
+        self.managesSecurityScopedAccess = managesSecurityScopedAccess
     }
 
     func itemKind(for url: URL) -> LottieItemKind? {
@@ -62,7 +68,7 @@ final class LottieConverterService {
     func convert(itemAt url: URL) throws -> LottieConversionResult {
         // 这里再做一次权限兜底，而不是只依赖 FinderSync 入口，
         // 这样后续如果从别的入口复用这个 Service，也不会漏掉访问范围。
-        try FileHelper.withSecurityScopedAccess(
+        try withSecurityScopedAccessIfNeeded(
             to: [url, url.deletingLastPathComponent()]
         ) {
             guard let kind = itemKind(for: url) else {
@@ -152,7 +158,7 @@ final class LottieConverterService {
             .appendingPathComponent(archiveURL.deletingPathExtension().lastPathComponent, isDirectory: true)
         let outputDirectoryURL = FileHelper.uniqueSiblingURL(for: preferredOutputURL, isDirectory: true)
 
-        return try FileHelper.withSecurityScopedAccess(
+        return try withSecurityScopedAccessIfNeeded(
             to: [archiveURL, archiveURL.deletingLastPathComponent(), outputDirectoryURL.deletingLastPathComponent()]
         ) {
             let temporaryDirectoryURL = try FileHelper.makeTemporaryDirectory(prefix: "temp_unzip")
@@ -190,6 +196,14 @@ final class LottieConverterService {
 
             return outputDirectoryURL
         }
+    }
+
+    private func withSecurityScopedAccessIfNeeded<T>(to urls: [URL], _ body: () throws -> T) throws -> T {
+        guard managesSecurityScopedAccess else {
+            return try body()
+        }
+
+        return try FileHelper.withSecurityScopedAccess(to: urls, body)
     }
 
     private func readManifestVersion(in directoryURL: URL) throws -> Int {

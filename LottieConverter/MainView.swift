@@ -10,6 +10,8 @@ import SwiftUI
 
 struct MainView: View {
     @State private var authorizedFolderURLs: [URL] = []
+    @State private var errorMessage = ""
+    @State private var isShowingError = false
 
     var body: some View {
         ScrollView {
@@ -22,6 +24,14 @@ struct MainView: View {
             .padding(24)
         }
         .frame(minWidth: 680, minHeight: 560)
+        .onAppear {
+            reloadAuthorizedFolders()
+        }
+        .alert("无法更新授权文件夹", isPresented: $isShowingError) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(errorMessage)
+        }
     }
 
     private var configurationSection: some View {
@@ -102,7 +112,9 @@ struct MainView: View {
             Spacer(minLength: 12)
 
             Button("在 Finder 中显示") {
-                NSWorkspace.shared.activateFileViewerSelecting([folderURL])
+                FileHelper.withSecurityScopedAccess(to: [folderURL]) {
+                    NSWorkspace.shared.activateFileViewerSelecting([folderURL])
+                }
             }
 
             Button("移除") {
@@ -173,14 +185,11 @@ struct MainView: View {
             return
         }
 
-        let currentPaths = Set(authorizedFolderURLs.map { $0.standardizedFileURL.path })
-        let newFolders = panel.urls
-            .map(\.standardizedFileURL)
-            .filter { !currentPaths.contains($0.path) }
-
-        authorizedFolderURLs.append(contentsOf: newFolders)
-        authorizedFolderURLs.sort {
-            $0.path.localizedStandardCompare($1.path) == .orderedAscending
+        do {
+            authorizedFolderURLs = try AuthorizedFolderStore.addFolderURLs(panel.urls)
+            AuthorizedFolderStore.postFoldersDidChange()
+        } catch {
+            presentError(error)
         }
     }
 
@@ -193,7 +202,24 @@ struct MainView: View {
     }
 
     private func removeAuthorizedFolder(_ folderURL: URL) {
-        let path = folderURL.standardizedFileURL.path
-        authorizedFolderURLs.removeAll { $0.standardizedFileURL.path == path }
+        do {
+            authorizedFolderURLs = try AuthorizedFolderStore.removeFolderURL(folderURL)
+            AuthorizedFolderStore.postFoldersDidChange()
+        } catch {
+            presentError(error)
+        }
+    }
+
+    private func reloadAuthorizedFolders() {
+        do {
+            authorizedFolderURLs = try AuthorizedFolderStore.loadFolderURLs()
+        } catch {
+            presentError(error)
+        }
+    }
+
+    private func presentError(_ error: Error) {
+        errorMessage = error.localizedDescription
+        isShowingError = true
     }
 }
