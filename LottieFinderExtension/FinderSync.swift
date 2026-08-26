@@ -43,17 +43,19 @@ final class FinderSync: FIFinderSync {
             return nil
         }
 
-        let authorizedItems = selection.filter { isAuthorized($0) }
-
-        // 选中的东西完全在授权范围之外时，只有能靠后缀名确认是 .lottie 的情况才提示，
-        // 否则对任意文件夹右键都会多出一个菜单项，太吵。
-        guard !authorizedItems.isEmpty else {
-            pendingSelection = []
-            return selection.contains { $0.pathExtension == "lottie" } ? authorizationPromptMenu() : nil
+        // 诊断：确认沙盒是否允许扩展直接读取用户在 Finder 里选中的项目。
+        // 用 error 级别是为了确保落盘，方便事后用 log show 取回。
+        for url in selection where FileHelper.isDirectory(url) {
+            do {
+                let names = try FileManager.default.contentsOfDirectory(atPath: url.path)
+                logger.error("[诊断] 可直读目录 \(url.lastPathComponent, privacy: .public)，条目数 \(names.count, privacy: .public)")
+            } catch {
+                logger.error("[诊断] 无法直读目录 \(url.lastPathComponent, privacy: .public)：\(error.localizedDescription, privacy: .public)")
+            }
         }
 
-        // 判断文件夹里有没有顶层 .json 需要真的读目录，这依赖上面持续持有的访问权。
-        let convertibleItems = authorizedItems.filter { converter.itemKind(for: $0) != nil }
+        // 暂时不看 bookmark 授权范围，改由能否真正读取来决定菜单是否出现。
+        let convertibleItems = selection.filter { converter.itemKind(for: $0) != nil }
         guard !convertibleItems.isEmpty else {
             pendingSelection = []
             return nil
@@ -121,11 +123,11 @@ final class FinderSync: FIFinderSync {
         folderAccess = refreshedAccess
         authorizedFolderURLs = folderURLs
 
-        // 只在已授权的目录里出现右键菜单，语义和宿主 App 里的列表完全一致。
-        // 一个都没授权时仍然监控主目录，好让上面的引导菜单有机会出现。
-        controller.directoryURLs = folderURLs.isEmpty
-            ? [FileHelper.realUserHomeURL]
-            : Set(folderURLs)
+        // 诊断期间固定监控主目录与外接卷，先排除 directoryURLs 范围带来的干扰。
+        controller.directoryURLs = [
+            FileHelper.realUserHomeURL,
+            URL(fileURLWithPath: "/Volumes", isDirectory: true),
+        ]
 
         logger.info("已授权目录数量: \(folderURLs.count, privacy: .public)")
     }
