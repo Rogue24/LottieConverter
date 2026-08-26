@@ -1,0 +1,46 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add This Location in LottieConverter…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 LottieConverter 中添加此位置…"
+          }
+        }
+      }
+    },
+    "Convert Lottie Items" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转换 Lottie 项目"
+          }
+        }
+      }
+    },
+    "Convert to .lottie" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转换为 .lottie"
+          }
+        }
+      }
+    },
+    "Extract to lottie folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解包为 lottie 文件夹"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

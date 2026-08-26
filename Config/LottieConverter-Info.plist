@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AppGroupIdentifier</key>
+	<string>$(DEVELOPMENT_TEAM).group.com.zhoujianping.LottieConverter</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>
@@ -22,8 +24,6 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
-	<key>LSUIElement</key>
-	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>需要访问桌面中的 .lottie 文件和 lottie 文件夹以完成转换。</string>
 	<key>NSDocumentsFolderUsageDescription</key>

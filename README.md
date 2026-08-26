@@ -7,11 +7,11 @@
 
 ![example](https://github.com/Rogue24/JPCover/raw/master/LottieConverter/example.gif)
 
-The project is implemented in Swift and uses a Finder Sync extension. The host app has no main UI and only exists to contain and launch the extension.
+The project is implemented in Swift and uses a Finder Sync extension. The host app is a small setup window: it walks you through enabling the extension and picking which folders the extension is allowed to work in. After that it never needs to be opened again — the context menu keeps working without the app running.
 
 ## What It Does
 
-In Finder, the extension adds context menu actions for supported items:
+Inside the folders you have added, the extension adds context menu actions for supported items:
 
 - Folder to `.lottie`
   - If a selected folder contains top-level `.json` files, Finder shows `Convert to .lottie`
@@ -25,6 +25,8 @@ It also supports:
 - batch conversion for multi-selection
 - automatic name conflict handling with `_1`, `_2`, and so on
 - revealing generated output in Finder after conversion
+- English and Simplified Chinese, following the system language (menu titles are localized too)
+- a one-click sample Lottie folder from the setup window, so you can verify the menu without preparing assets
 
 ## Behavior Notes
 
@@ -45,12 +47,15 @@ It also supports:
 
 ## Build and Run
 
+The app and the extension share folder access through an App Group. Before the first signed build, make sure the App Group `group.com.zhoujianping.LottieConverter` exists for your team and that both targets have the App Groups capability enabled in Xcode.
+
 1. Open LottieConverter.xcodeproj in Xcode.
 2. Select the `LottieConverter` scheme.
-3. Build and run the app once.
-4. Enable the Finder extension in System Settings.
-   Usually this is under the Extensions section for Finder extensions.
-5. If macOS asks for file access permissions, allow access to the folders you want to convert.
+3. Build and run the app once. A setup window appears.
+4. Step 1 in that window: open System Settings and turn on the Finder extension.
+5. Step 2 in that window: add the folders you want to convert in.
+6. Step 3 in that window, optional: create a sample Lottie folder and verify the context menu on it.
+7. Close the window. The context menu stays available and the app does not need to keep running.
 
 If Finder does not show the menu immediately, disable and re-enable the extension, or restart Finder.
 
@@ -77,15 +82,18 @@ If Finder does not show the menu immediately, disable and re-enable the extensio
 
 ## Permissions
 
-This project runs inside the macOS app sandbox and the Finder extension sandbox. Depending on where your files are located, macOS may ask for permission to access:
+The app and the extension both run fully sandboxed, with no sandbox temporary exceptions. File access works like this:
 
-- Desktop
-- Documents
-- Downloads
-- removable volumes
-- network volumes
+- The host app asks you to pick folders through the standard open panel.
+- Each pick is stored as a security-scoped bookmark in the shared App Group container.
+- The Finder extension resolves those bookmarks and holds the access for as long as it runs.
 
-If you see a permission-related error, make sure the app and extension have been enabled and granted access in System Settings.
+What follows from that:
+
+- Context menu actions only appear inside the folders you added, and their subfolders.
+- Adding or removing a folder takes effect immediately; there is no need to restart Finder.
+- If an authorized folder is moved or renamed, open the host app once so the bookmark can be refreshed.
+- Right-clicking a `.lottie` file outside every authorized folder shows a single item that opens the host app, so you can add that location.
 
 ---
 
@@ -98,17 +106,17 @@ If you see a permission-related error, make sure the app and extension have been
 
 ![example](https://github.com/Rogue24/JPCover/raw/master/LottieConverter/example.gif)
 
-项目使用 Swift 实现，基于 Finder Sync Extension。宿主 App 本身没有主界面，只用于承载和启动扩展。
+项目使用 Swift 实现，基于 Finder Sync Extension。宿主 App 是一个设置窗口，负责引导启用扩展、管理扩展可以操作的文件夹；设置好之后就不需要再打开它，右键菜单不依赖它运行。
 
 ## 功能简介
 
-在 Finder 中，扩展会根据所选项目动态显示右键菜单：
+在已添加的文件夹里，扩展会根据所选项目动态显示右键菜单：
 
 - 文件夹转 `.lottie`
-  - 如果选中的文件夹包含顶层 `.json` 文件，会显示 `Convert to .lottie`
+  - 如果选中的文件夹包含顶层 `.json` 文件，会显示「转换为 .lottie」（英文系统下为 `Convert to .lottie`）
   - 转换后会在同目录生成一个 `.lottie` 文件
 - `.lottie` 转文件夹
-  - 如果选中的文件是 `.lottie`，会显示 `Extract to lottie folder`
+  - 如果选中的文件是 `.lottie`，会显示「解包为 lottie 文件夹」（英文系统下为 `Extract to lottie folder`）
   - 转换后会在同目录生成一个解包文件夹
 
 同时支持：
@@ -116,6 +124,8 @@ If you see a permission-related error, make sure the app and extension have been
 - Finder 多选批量处理
 - 文件名冲突时自动追加 `_1`、`_2` 等后缀
 - 转换完成后在 Finder 中定位并选中生成结果
+- 界面与右键菜单跟随系统语言，提供简体中文和英文两套文案
+- 设置窗口里可一键生成示例 Lottie 文件夹，不用自己准备素材就能验证菜单
 
 ## 行为说明
 
@@ -134,12 +144,15 @@ If you see a permission-related error, make sure the app and extension have been
 
 ## 构建与运行
 
+宿主 App 与扩展通过 App Group 共享文件夹访问权限。首次正式签名构建前，需要确认开发者账号下已存在 App Group `group.com.zhoujianping.LottieConverter`，并且两个 target 都在 Xcode 里开启了 App Groups 能力。
+
 1. 用 Xcode 打开 LottieConverter.xcodeproj。
 2. 选择 `LottieConverter` scheme。
-3. 先运行一次宿主 App。
-4. 在系统设置中启用 Finder 扩展。
-   一般可以在扩展相关设置里找到 Finder 扩展开关。
-5. 如果系统弹出文件访问权限请求，请允许访问你要转换的目录。
+3. 先运行一次宿主 App，会出现设置窗口。
+4. 窗口里的第 1 步：打开系统设置，启用 Finder 扩展。
+5. 窗口里的第 2 步：添加需要做转换的文件夹。
+6. 窗口里的第 3 步（可选）：生成示例 Lottie 文件夹，右键它验证菜单是否正常。
+7. 关掉窗口。右键菜单会一直可用，不需要宿主 App 保持运行。
 
 如果右键菜单没有马上出现，可以先关闭再重新启用扩展，或者重启 Finder。
 
@@ -166,16 +179,15 @@ If you see a permission-related error, make sure the app and extension have been
 
 ## 权限说明
 
-由于项目运行在 macOS App Sandbox 和 Finder 扩展沙盒中，macOS 可能会要求访问以下位置：
+宿主 App 和扩展都完整运行在 App Sandbox 中，不使用任何沙盒临时例外。文件访问的方式是：
 
-- 桌面
-- 文稿
-- 下载
-- 外接磁盘
-- 网络磁盘
+- 宿主 App 通过系统标准的选择面板让用户挑选文件夹。
+- 每次选择都会存成一份 security-scoped bookmark，写入共享的 App Group 容器。
+- Finder 扩展解析这些 bookmark，并在自身运行期间持续持有访问权。
 
-如果遇到权限错误，请检查：
+由此带来的几点行为：
 
-- 宿主 App 是否已运行过
-- Finder 扩展是否已启用
-- 系统设置中是否已经授予对应目录访问权限
+- 只有已添加的文件夹（以及它们的子文件夹）里才会出现转换菜单。
+- 增删文件夹立即生效，不需要重启 Finder。
+- 已授权的文件夹被移动或重命名后，打开宿主 App 一次即可刷新 bookmark。
+- 在所有已授权范围之外右键 `.lottie` 文件时，只会出现一个用于打开宿主 App 的菜单项，方便把该位置加进来。

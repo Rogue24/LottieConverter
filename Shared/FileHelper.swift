@@ -8,6 +8,16 @@
 import Foundation
 
 enum FileHelper {
+    /// 沙盒里 FileManager.homeDirectoryForCurrentUser 指向 App 容器，
+    /// 需要用户真实主目录时直接问 passwd。
+    static var realUserHomeURL: URL {
+        guard let entry = getpwuid(getuid()), let home = entry.pointee.pw_dir else {
+            return FileManager.default.homeDirectoryForCurrentUser
+        }
+
+        return URL(fileURLWithPath: String(cString: home), isDirectory: true)
+    }
+
     static func resourceValues(for url: URL) throws -> URLResourceValues {
         try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
     }
