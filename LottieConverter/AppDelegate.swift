@@ -9,6 +9,7 @@ import Cocoa
 import SwiftUI
 
 @main
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let appName = "LottieConverter"
 
@@ -16,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let sharedDelegate = AppDelegate()
 
     private var setupWindow: NSWindow?
+    private let taskRunner = ConversionTaskRunner()
+
+    /// 被扩展唤起来跑转换时不显示任何界面，跑完就退出。
+    private var isRunningHeadless = false
 
     /// 自己接管启动流程，不走 NSApplicationDelegate 提供的默认 main()。
     /// 那个默认实现最终调用 NSApplicationMain，而它依赖 MainMenu.xib 来连接 delegate；
@@ -29,10 +34,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // 宿主 App 只做两件事：引导用户启用扩展、管理授权目录。
-        // 设置完就可以关掉，右键菜单不依赖它继续运行。
         installMainMenu()
+
+        // 常驻期间也要能接到扩展新投递的任务。
+        taskRunner.startObserving { [weak self] in
+            self?.terminateIfHeadless()
+        }
+
+        // 有待处理任务说明这次是被 Finder 扩展唤起的，
+        // 此时不该弹设置窗口打扰用户，转换完就安静退出。
+        if taskRunner.hasPendingTasks {
+            isRunningHeadless = true
+            NSApp.setActivationPolicy(.accessory)
+            taskRunner.run { [weak self] in
+                self?.terminateIfHeadless()
+            }
+            return
+        }
+
+        // 用户自己打开：宿主 App 只负责引导启用扩展、管理授权目录。
+        // 设置完就可以关掉，右键菜单不依赖它继续运行。
         showSetupWindow()
+    }
+
+    private func terminateIfHeadless() {
+        guard isRunningHeadless, setupWindow == nil else {
+            return
+        }
+
+        NSApp.terminate(nil)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -49,6 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSetupWindow() {
+        // 用户主动要看界面，就不再是静默任务进程了，跑完任务也别退出。
+        isRunningHeadless = false
+        NSApp.setActivationPolicy(.regular)
+
         if let setupWindow {
             setupWindow.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)

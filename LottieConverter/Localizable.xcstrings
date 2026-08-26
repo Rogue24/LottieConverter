@@ -11,6 +11,16 @@
         }
       }
     },
+    "%lld item(s) were skipped because they are not convertible." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 项因为不可转换而被跳过。"
+          }
+        }
+      }
+    },
     "About %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -67,6 +77,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
+          }
+        }
+      }
+    },
+    "Conversion Failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转换失败"
           }
         }
       }
@@ -267,6 +287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在系统设置中查看"
+          }
+        }
+      }
+    },
+    "…and %lld more" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…另有 %lld 项"
           }
         }
       }

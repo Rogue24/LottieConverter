@@ -37,10 +37,7 @@ final class AuthorizedFolderStore {
         category: "AuthorizedFolderStore"
     )
     private let lock = NSLock()
-    private let observerQueue = DispatchQueue(label: "com.zhoujianping.LottieConverter.AuthorizedFolderStore")
-
-    private var observerSource: DispatchSourceFileSystemObject?
-    private var debounceItem: DispatchWorkItem?
+    private let observer = AppGroupDirectoryObserver(label: "AuthorizedFolderStore")
 
     private var storeURL: URL? {
         AppGroup.containerURL?.appendingPathComponent(Self.fileName, isDirectory: false)
@@ -48,9 +45,17 @@ final class AuthorizedFolderStore {
 
     // MARK: - 读取
 
-    /// 解析出当前所有可用的授权目录。
-    /// - Parameter repairingStaleBookmarks： 宿主 App 传 true，顺手把失效的 bookmark 重建回去；
-    ///   扩展传 false，只读不写，避免两个进程同时写同一个文件。
+    /// 只取授权目录的路径字符串，不解析 bookmark。
+    ///
+    /// 扩展进程解析不了宿主创建的 app-scoped bookmark，但它判断
+    /// “这个选中项是否落在授权范围内” 只需要路径做前缀匹配，并不需要访问权，
+    /// 真正的读写由宿主 App 完成。
+    func authorizedPaths() -> [String] {
+        loadEntries().map(\.path)
+    }
+
+    /// 解析出当前所有可用的授权目录，只有宿主 App 能成功。
+    /// - Parameter repairingStaleBookmarks： 宿主 App 传 true，顺手把失效的 bookmark 重建回去。
     func folders(repairingStaleBookmarks: Bool = false) -> [AuthorizedFolder] {
         var entries = loadEntries()
         var folders: [AuthorizedFolder] = []
@@ -126,40 +131,8 @@ final class AuthorizedFolderStore {
 
     /// 监听 App Group 容器目录的写入事件，让扩展在用户增删授权后能立即刷新，
     /// 不必等到下一次重启 Finder。
-    ///
-    /// 这里监听目录而不是文件本身：saveEntries 用的是原子写入（先写临时文件再 rename），
-    /// 直接监听文件的 vnode 会在第一次替换后就失效。
     func startObservingChanges(_ handler: @escaping () -> Void) {
-        guard observerSource == nil, let containerURL = AppGroup.containerURL else {
-            return
-        }
-
-        let descriptor = open(containerURL.path, O_EVTONLY)
-        guard descriptor >= 0 else {
-            logger.error("无法监听 App Group 容器目录: \(containerURL.path, privacy: .public)")
-            return
-        }
-
-        let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: descriptor,
-            eventMask: [.write, .rename, .delete],
-            queue: observerQueue
-        )
-
-        source.setEventHandler { [weak self] in
-            // 原子写入会连续触发多次事件，做一次短去抖，避免重复刷新。
-            self?.debounceItem?.cancel()
-            let item = DispatchWorkItem(block: handler)
-            self?.debounceItem = item
-            self?.observerQueue.asyncAfter(deadline: .now() + 0.2, execute: item)
-        }
-
-        source.setCancelHandler {
-            close(descriptor)
-        }
-
-        source.resume()
-        observerSource = source
+        observer.start(handler)
     }
 
     // MARK: - 私有

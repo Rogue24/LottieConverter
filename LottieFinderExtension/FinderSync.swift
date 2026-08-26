@@ -9,56 +9,53 @@ import AppKit
 import FinderSync
 import OSLog
 
+/// 这个扩展只做两件事：决定右键菜单要不要出现，以及把用户的点击转交给宿主 App。
+///
+/// 它不读也不写任何用户文件。沙盒不给 Finder 扩展进程这个权限：
+/// user-selected 不覆盖 Finder 里的右键选择，宿主创建的 app-scoped bookmark
+/// 也无法在扩展进程里解析（scopedbookmarksagent 会以“格式不正确”拒绝）。
+/// 唯一能绕开的是全盘 temporary-exception，而那正是 App Store 明确拒绝的。
 final class FinderSync: FIFinderSync {
     private let controller = FIFinderSyncController.default()
-    private let converter = LottieConverterService()
     private let store = AuthorizedFolderStore.shared
+    private let taskQueue = ConversionTaskQueue.shared
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.zhoujianping.LottieFinderExtension",
         category: "FinderSync"
     )
 
-    /// 已授权目录的访问权在扩展整个生命周期内持续持有，授权列表变化时整体替换。
-    private var folderAccess: SecurityScopedFolderAccess?
-    private var authorizedFolderURLs: [URL] = []
+    private var authorizedPaths: [String] = []
     private var pendingSelection: [URL] = []
 
     override init() {
         super.init()
 
-        reloadAuthorizedFolders()
+        reloadAuthorizedPaths()
 
-        // 用户在宿主 App 里增删授权后，这里立即跟着刷新，不用重启 Finder。
+        // 用户在宿主 App 里增删授权后立即跟进，不用重启 Finder。
         store.startObservingChanges { [weak self] in
             DispatchQueue.main.async {
-                self?.reloadAuthorizedFolders()
+                self?.reloadAuthorizedPaths()
             }
         }
     }
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         let selection = currentSelection(for: menuKind)
+        pendingSelection = []
+
         guard !selection.isEmpty else {
-            pendingSelection = []
             return nil
         }
 
-        // 诊断：确认沙盒是否允许扩展直接读取用户在 Finder 里选中的项目。
-        // 用 error 级别是为了确保落盘，方便事后用 log show 取回。
-        for url in selection where FileHelper.isDirectory(url) {
-            do {
-                let names = try FileManager.default.contentsOfDirectory(atPath: url.path)
-                logger.error("[诊断] 可直读目录 \(url.lastPathComponent, privacy: .public)，条目数 \(names.count, privacy: .public)")
-            } catch {
-                logger.error("[诊断] 无法直读目录 \(url.lastPathComponent, privacy: .public)：\(error.localizedDescription, privacy: .public)")
-            }
-        }
-
-        // 暂时不看 bookmark 授权范围，改由能否真正读取来决定菜单是否出现。
-        let convertibleItems = selection.filter { converter.itemKind(for: $0) != nil }
+        let convertibleItems = selection.filter { isConvertible($0) }
         guard !convertibleItems.isEmpty else {
-            pendingSelection = []
-            return nil
+            // 落在授权范围之外时，只有能靠后缀确认是 .lottie 的才提示去添加位置，
+            // 否则对任意文件夹右键都会多出一个菜单项，太吵。
+            let needsAuthorization = selection.contains {
+                $0.pathExtension == "lottie" && !isWithinAuthorizedPaths($0)
+            }
+            return needsAuthorization ? authorizationPromptMenu() : nil
         }
 
         pendingSelection = convertibleItems
@@ -77,68 +74,83 @@ final class FinderSync: FIFinderSync {
     @objc
     private func handleConversionAction(_ sender: Any?) {
         let selection = pendingSelection
-        guard !selection.isEmpty else {
+        guard !selection.isEmpty, let hostAppURL = hostApplicationURL else {
             return
         }
 
-        // 把当前的访问权一起捕获进任务：即使转换途中用户改了授权列表，
-        // 这一批文件的读写也能安全做完。
-        let access = folderAccess
+        // 转换本身交给宿主 App：它持有 bookmark，能读源文件也能往父目录写输出。
+        taskQueue.enqueue(paths: selection.map(\.path))
 
-        Task.detached(priority: .userInitiated) { [converter, logger, access] in
-            let report = converter.convertBatch(items: selection)
-            _ = access
+        let configuration = NSWorkspace.OpenConfiguration()
+        // 不抢焦点，用户留在 Finder 里等结果就行。
+        configuration.activates = false
 
-            for failure in report.failures {
-                logger.error("批量转换失败: \(failure.sourceURL.path, privacy: .public) - \(failure.error.localizedDescription, privacy: .public)")
+        NSWorkspace.shared.openApplication(at: hostAppURL, configuration: configuration) { [logger] _, error in
+            if let error {
+                logger.error("唤起宿主 App 失败: \(error.localizedDescription, privacy: .public)")
             }
-
-            let outputURLs = report.successes.map(\.outputURL)
-            guard !outputURLs.isEmpty else {
-                return
-            }
-
-            await FinderRevealHelper.revealGeneratedItems(outputURLs)
         }
     }
 
     @objc
     private func handleOpenHostAppAction(_ sender: Any?) {
         guard let hostAppURL = hostApplicationURL else {
-            logger.error("未能定位宿主 App")
             return
         }
 
         NSWorkspace.shared.open(hostAppURL)
     }
 
-    // MARK: - 授权范围
+    // MARK: - 菜单判断
 
-    private func reloadAuthorizedFolders() {
-        let folderURLs = store.folders().map(\.url)
+    private func reloadAuthorizedPaths() {
+        authorizedPaths = store.authorizedPaths().map {
+            URL(fileURLWithPath: $0).standardizedFileURL.path
+        }
 
-        // 先建立新的访问权，再让旧的释放：两者路径重复时，
-        // security scope 的引用计数不会中途归零。
-        let refreshedAccess = SecurityScopedFolderAccess(urls: folderURLs)
-        folderAccess = refreshedAccess
-        authorizedFolderURLs = folderURLs
+        // 授权目录之外不需要被回调，但一个都没授权时仍监控主目录，
+        // 好让上面那个引导菜单有机会出现。
+        controller.directoryURLs = authorizedPaths.isEmpty
+            ? [FileHelper.realUserHomeURL]
+            : Set(authorizedPaths.map { URL(fileURLWithPath: $0, isDirectory: true) })
 
-        // 诊断期间固定监控主目录与外接卷，先排除 directoryURLs 范围带来的干扰。
-        controller.directoryURLs = [
-            FileHelper.realUserHomeURL,
-            URL(fileURLWithPath: "/Volumes", isDirectory: true),
-        ]
-
-        logger.info("已授权目录数量: \(folderURLs.count, privacy: .public)")
+        logger.info("已授权目录数量: \(self.authorizedPaths.count, privacy: .public)")
     }
 
-    private func isAuthorized(_ url: URL) -> Bool {
+    private func isWithinAuthorizedPaths(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path
 
-        return authorizedFolderURLs.contains { folderURL in
-            let folderPath = folderURL.path
-            return path == folderPath || path.hasPrefix(folderPath + "/")
+        return authorizedPaths.contains { folderPath in
+            path == folderPath || path.hasPrefix(folderPath + "/")
         }
+    }
+
+    /// 判断菜单该不该出现。只能用元数据（是文件还是目录、什么后缀），
+    /// 因为读取目录内容的权限扩展进程并没有。
+    private func isConvertible(_ url: URL) -> Bool {
+        guard isWithinAuthorizedPaths(url) else {
+            return false
+        }
+
+        if FileHelper.isRegularFile(url) {
+            return url.pathExtension == "lottie"
+        }
+
+        guard FileHelper.isDirectory(url) else {
+            return false
+        }
+
+        return folderLooksConvertible(url)
+    }
+
+    /// 能列出目录内容时就精确判断有没有顶层 .json；
+    /// 沙盒不允许时退一步认为可转换，真正的校验留给宿主 App。
+    private func folderLooksConvertible(_ url: URL) -> Bool {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: url.path) else {
+            return true
+        }
+
+        return names.contains { $0.hasSuffix(".json") }
     }
 
     private var hostApplicationURL: URL? {
@@ -190,13 +202,14 @@ final class FinderSync: FIFinderSync {
     }
 
     private func menuTitle(for urls: [URL]) -> String {
-        let kinds = Set(urls.compactMap { converter.itemKind(for: $0) })
+        let hasFolder = urls.contains { FileHelper.isDirectory($0) }
+        let hasArchive = urls.contains { $0.pathExtension == "lottie" && FileHelper.isRegularFile($0) }
 
         // NSMenuItem 的标题不会自动本地化，这里显式取本地化字符串。
-        switch kinds {
-        case [.lottieFolder]:
+        switch (hasFolder, hasArchive) {
+        case (true, false):
             return String(localized: "Convert to .lottie")
-        case [.lottieFile]:
+        case (false, true):
             return String(localized: "Extract to lottie folder")
         default:
             return String(localized: "Convert Lottie Items")
