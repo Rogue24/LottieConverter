@@ -1,6 +1,24 @@
 .DS_Store
+._*
+
+# Xcode 每位开发者的个人设置：断点、窗口状态、scheme 排序
+xcuserdata/
+*.xcuserstate
+
+# 构建产物。本工程编译时指定 .derivedData/，DerivedData/ 是 Xcode 默认位置
 .derivedData/
-.swiftcache/
+DerivedData/
 build/
 .build
 .swiftpm
+.swiftcache/
+
+# 构建中间产物
+*.hmap
+*.moved-aside
+
+# 归档与分发产物
+*.xcarchive
+*.ipa
+*.dSYM
+*.dSYM.zip
