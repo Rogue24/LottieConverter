@@ -241,7 +241,7 @@ struct SetupView: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: "LottieConverter")
+                Text(verbatim: "Lottie Converter")
                     .font(.system(size: 17, weight: .semibold))
                 Text("Convert Lottie assets from the Finder context menu")
                     .font(.system(size: 12))
@@ -284,7 +284,7 @@ struct SetupView: View {
                     // showExtensionManagementInterface() 只能打开设置页面,定位不到具体哪一栏,
                     // 而这一栏的名字还随系统版本变过,所以把两种叫法都写出来。
                     hintRow(
-                        "System Settings › General › Login Items & Extensions, then turn on LottieConverter under “File Providers” (older versions of macOS call it “Finder Extensions”).",
+                        "System Settings › General › Login Items & Extensions, then turn on Lottie Converter under “File Providers” (older versions of macOS call it “Finder Extensions”).",
                         icon: "gearshape"
                     )
 
@@ -292,14 +292,14 @@ struct SetupView: View {
                         // 探测不到时把多副本也一并提一句：这时没有握手回应可供判断，
                         // 只能给建议，措辞是「如果有」而不是断言。
                         hintRow(
-                            "If you already turned the switch on, click Check Again — the extension can take a few seconds to start. If this Mac has more than one copy of LottieConverter, keep only the one in your Applications folder.",
+                            "If you already turned the switch on, click Check Again — the extension can take a few seconds to start. If this Mac has more than one copy of Lottie Converter, keep only the one in your Applications folder.",
                             icon: "clock"
                         )
                     }
 
                     if model.respondingExtensionIsForeign {
                         hintRow(
-                            "The Finder extension that responded belongs to a different copy of LottieConverter on this Mac. Keep only the copy in your Applications folder and delete the others, so the system switch applies to this one.",
+                            "The Finder extension that responded belongs to a different copy of Lottie Converter on this Mac. Keep only the copy in your Applications folder and delete the others, so the system switch applies to this one.",
                             icon: "exclamationmark.triangle"
                         )
                     }

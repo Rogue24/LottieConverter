@@ -31,7 +31,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "AA0000000000000000000060"
-               BuildableName = "LottieConverter.app"
+               BuildableName = "Lottie Converter.app"
                BlueprintName = "LottieConverter"
                ReferencedContainer = "container:LottieConverter.xcodeproj">
             </BuildableReference>
@@ -66,7 +66,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AA0000000000000000000060"
-            BuildableName = "LottieConverter.app"
+            BuildableName = "Lottie Converter.app"
             BlueprintName = "LottieConverter"
             ReferencedContainer = "container:LottieConverter.xcodeproj">
          </BuildableReference>
@@ -85,7 +85,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AA0000000000000000000060"
-            BuildableName = "LottieConverter.app"
+            BuildableName = "Lottie Converter.app"
             BlueprintName = "LottieConverter"
             ReferencedContainer = "container:LottieConverter.xcodeproj">
          </BuildableReference>

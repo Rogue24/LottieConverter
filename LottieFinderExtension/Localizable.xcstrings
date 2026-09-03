@@ -1,12 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Add This Location in LottieConverter…" : {
+    "Add This Location in Lottie Converter…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 LottieConverter 中添加此位置…"
+            "value" : "在 Lottie Converter 中添加此位置…"
           }
         }
       }

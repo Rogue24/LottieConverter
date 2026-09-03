@@ -171,12 +171,12 @@
         }
       }
     },
-    "If you already turned the switch on, click Check Again — the extension can take a few seconds to start. If this Mac has more than one copy of LottieConverter, keep only the one in your Applications folder." : {
+    "If you already turned the switch on, click Check Again — the extension can take a few seconds to start. If this Mac has more than one copy of Lottie Converter, keep only the one in your Applications folder." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果你已经打开了开关，请点击「重新检测」——扩展启动可能需要几秒钟。如果这台 Mac 上有多个 LottieConverter 副本，请只保留「应用程序」文件夹中的那一份。"
+            "value" : "如果你已经打开了开关，请点击「重新检测」——扩展启动可能需要几秒钟。如果这台 Mac 上有多个 Lottie Converter 副本，请只保留「应用程序」文件夹中的那一份。"
           }
         }
       }
@@ -281,22 +281,22 @@
         }
       }
     },
-    "System Settings › General › Login Items & Extensions, then turn on LottieConverter under “File Providers” (older versions of macOS call it “Finder Extensions”)." : {
+    "System Settings › General › Login Items & Extensions, then turn on Lottie Converter under “File Providers” (older versions of macOS call it “Finder Extensions”)." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系统设置 › 通用 › 登录项与扩展，然后在「文件提供程序」中打开 LottieConverter（旧版本 macOS 中这一栏叫「Finder 扩展」）。"
+            "value" : "系统设置 › 通用 › 登录项与扩展，然后在「文件提供程序」中打开 Lottie Converter（旧版本 macOS 中这一栏叫「Finder 扩展」）。"
           }
         }
       }
     },
-    "The Finder extension that responded belongs to a different copy of LottieConverter on this Mac. Keep only the copy in your Applications folder and delete the others, so the system switch applies to this one." : {
+    "The Finder extension that responded belongs to a different copy of Lottie Converter on this Mac. Keep only the copy in your Applications folder and delete the others, so the system switch applies to this one." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "回应的 Finder 扩展来自这台 Mac 上的另一个 LottieConverter 副本。请只保留「应用程序」文件夹中的那一份并删除其余副本，让系统开关作用在这一份上。"
+            "value" : "回应的 Finder 扩展来自这台 Mac 上的另一个 Lottie Converter 副本。请只保留「应用程序」文件夹中的那一份并删除其余副本，让系统开关作用在这一份上。"
           }
         }
       }

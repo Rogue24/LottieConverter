@@ -8,7 +8,7 @@
 import Foundation
 
 enum SampleAssetBuilder {
-    static let folderName = "LottieConverter Sample"
+    static let folderName = "Lottie Converter Sample"
 
     /// 在指定目录里生成一个示例 lottie 资源文件夹，返回生成结果。
     /// 有了它，第一次使用的人（以及 App Review）不必自己准备素材就能验证右键菜单。
@@ -35,7 +35,7 @@ enum SampleAssetBuilder {
       "op": 60,
       "w": 200,
       "h": 200,
-      "nm": "LottieConverter Sample",
+      "nm": "Lottie Converter Sample",
       "ddd": 0,
       "assets": [],
       "layers": [

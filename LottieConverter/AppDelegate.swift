@@ -11,7 +11,7 @@ import SwiftUI
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let appName = "LottieConverter"
+    private static let appName = "Lottie Converter"
 
     /// NSApplication.delegate 是 weak 引用，这里用静态属性持有实例，避免被提前释放。
     private static let sharedDelegate = AppDelegate()

@@ -1,6 +1,6 @@
-# LottieConverter
+# Lottie Converter
 
-`LottieConverter` is a macOS project that adds Finder context menu actions for converting between:
+`Lottie Converter` is a macOS project that adds Finder context menu actions for converting between:
 
 - a standard Lottie asset folder
 - a `.lottie` archive file
@@ -46,6 +46,8 @@ It also supports:
 - Xcode with Swift support
 
 ## Build and Run
+
+The app is named `Lottie Converter`; the project itself still uses `LottieConverter`.
 
 The app and the extension share folder access through an App Group. Before the first signed build, make sure the App Group `group.com.zhoujianping.LottieConverter` exists for your team and that both targets have the App Groups capability enabled in Xcode.
 
@@ -97,9 +99,9 @@ What follows from that:
 
 ---
 
-# LottieConverter
+# Lottie Converter
 
-`LottieConverter` 是一个 macOS 工程，用来在 Finder 右键菜单中提供以下双向转换能力：
+`Lottie Converter` 是一个 macOS 工程，用来在 Finder 右键菜单中提供以下双向转换能力：
 
 - 标准 Lottie 资源文件夹
 - `.lottie` 归档文件
@@ -143,6 +145,8 @@ What follows from that:
 - 已安装 Xcode 和 Swift 开发环境
 
 ## 构建与运行
+
+App 名为 `Lottie Converter`，工程本身仍沿用 `LottieConverter`。
 
 宿主 App 与扩展通过 App Group 共享文件夹访问权限。首次正式签名构建前，需要确认开发者账号下已存在 App Group `group.com.zhoujianping.LottieConverter`，并且两个 target 都在 Xcode 里开启了 App Groups 能力。
 

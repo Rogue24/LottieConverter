@@ -186,7 +186,7 @@ final class FinderSync: FIFinderSync {
 
         let menu = NSMenu(title: "")
         let item = NSMenuItem(
-            title: String(localized: "Add This Location in LottieConverter…"),
+            title: String(localized: "Add This Location in Lottie Converter…"),
             action: #selector(handleOpenHostAppAction(_:)),
             keyEquivalent: ""
         )
