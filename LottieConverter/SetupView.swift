@@ -8,19 +8,90 @@
 import AppKit
 import Combine
 import FinderSync
+import OSLog
 import SwiftUI
+
+/// 第一步的检测结果。
+///
+/// 刻意不提供 "disabled"：宿主进程没有任何办法断定扩展一定没启用
+/// （见 `ExtensionHeartbeat` 的说明），能确定的只是自己有没有探测到它。
+/// 把探测不到说成「未启用」，在系统开关明明已经打开时就是一条假报错。
+enum ExtensionStatus {
+    case checking
+    case enabled
+    case notDetected
+}
 
 @MainActor
 final class SetupViewModel: ObservableObject {
-    @Published private(set) var isExtensionEnabled = false
+    @Published private(set) var extensionStatus: ExtensionStatus = .checking
     @Published private(set) var folders: [AuthorizedFolder] = []
     @Published var errorMessage: String?
 
-    private let store = AuthorizedFolderStore.shared
+    /// 回应探测的扩展是否来自另一份副本，也就是系统开关作用在了别的 App 上。
+    ///
+    /// 只认这个信号，不去查 LaunchServices 里注册了几份同 bundle id 的 App：
+    /// 那种查询会把 DerivedData、xcarchive 里的构建产物一并算进来，在开发机上必然误报，
+    /// 而且「存在其他副本」并不等于「开关作用在别处」。握手回应的来路才是确凿证据。
+    @Published private(set) var respondingExtensionIsForeign = false
 
-    /// 扩展开关由系统设置控制，没有变更回调，App 只能轮询读取。
-    func refreshExtensionState() {
-        isExtensionEnabled = FIFinderSyncController.isExtensionEnabled
+    private let store = AuthorizedFolderStore.shared
+    private let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.zhoujianping.LottieConverter",
+        category: "SetupViewModel"
+    )
+
+    /// 一轮探测最多等多久。扩展进程冷启动可能要一两秒，给足余量。
+    private static let probeTimeout: TimeInterval = 4
+    /// 得出结论后隔多久静默复查一次，用户中途改了系统开关也能跟上。
+    private static let recheckInterval: TimeInterval = 5
+
+    private var pingSentAt: Date?
+    private var probeDeadline: Date?
+    private var nextProbeAt: Date?
+
+    // MARK: - 扩展状态
+
+    /// 主动发起一轮探测：写下 Ping，等扩展回 Pong。
+    func probeExtension() {
+        pingSentAt = ExtensionHeartbeat.sendPing()
+        probeDeadline = Date().addingTimeInterval(Self.probeTimeout)
+        nextProbeAt = nil
+        pollExtensionStatus()
+    }
+
+    /// 由界面上的定时器驱动。
+    ///
+    /// 状态只在拿到明确结论时才更新，探测期间维持原样：
+    /// 否则每轮静默复查都会先闪一下 checking 再回到 enabled。
+    func pollExtensionStatus() {
+        // 官方 API 说启用就直接采信,它只会漏报不会误报。
+        if FIFinderSyncController.isExtensionEnabled {
+            // 系统认的是本副本自带的扩展，之前那次「回应来自别处」的结论就该作废，
+            // 否则用户删掉多余副本后警告还会一直挂着。
+            respondingExtensionIsForeign = false
+            finishProbe(with: .enabled, reason: "系统开关已确认")
+            return
+        }
+
+        if let pingSentAt, let pong = ExtensionHeartbeat.readPong(newerThan: pingSentAt) {
+            respondingExtensionIsForeign = !isBundledExtension(atPath: pong.extensionBundlePath)
+            let reason = respondingExtensionIsForeign
+                ? "扩展回应了探测，但它属于另一份副本：\(pong.extensionBundlePath)"
+                : "扩展回应了探测"
+            finishProbe(with: .enabled, reason: reason)
+            return
+        }
+
+        if let probeDeadline, Date() >= probeDeadline {
+            finishProbe(with: .notDetected, reason: "探测超时，扩展没有回应")
+            return
+        }
+
+        // 上一轮已经结束,到点就再探一次。
+        if pingSentAt == nil, let nextProbeAt, Date() >= nextProbeAt {
+            probeExtension()
+        }
     }
 
     func refreshFolders() {
@@ -29,6 +100,30 @@ final class SetupViewModel: ObservableObject {
 
     func openExtensionSettings() {
         FIFinderSyncController.showExtensionManagementInterface()
+    }
+
+    private func finishProbe(with status: ExtensionStatus, reason: String) {
+        // 这类问题（开关明明开着、App 却说没启用）只能靠现场日志复盘，把判定依据留下来。
+        if extensionStatus != status {
+            logger.info("扩展状态 -> \(String(describing: status), privacy: .public)：\(reason, privacy: .public)")
+        }
+
+        extensionStatus = status
+        pingSentAt = nil
+        probeDeadline = nil
+        nextProbeAt = Date().addingTimeInterval(Self.recheckInterval)
+    }
+
+    /// 回应是不是来自当前这份 App 自带的那个 .appex。
+    ///
+    /// 两边都解一次符号链接再比：误判成「来自别的副本」会挂出一条并不存在的警告。
+    private func isBundledExtension(atPath path: String) -> Bool {
+        guard let plugInsURL = Bundle.main.builtInPlugInsURL else {
+            return true
+        }
+
+        let expectedPrefix = plugInsURL.resolvingSymlinksInPath().path + "/"
+        return URL(fileURLWithPath: path).resolvingSymlinksInPath().path.hasPrefix(expectedPrefix)
     }
 
     func addFolders() {
@@ -82,7 +177,8 @@ final class SetupViewModel: ObservableObject {
 struct SetupView: View {
     @StateObject private var model = SetupViewModel()
 
-    private let statusTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    /// 探测窗口内要及时读到扩展的回应，节流交给 view model 判断。
+    private let statusTimer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     private var errorAlertBinding: Binding<Bool> {
         Binding(
@@ -114,16 +210,17 @@ struct SetupView: View {
 
             footer
         }
-        .frame(width: 470, height: 600)
+        .frame(width: 470, height: 640)
         .onAppear {
-            model.refreshExtensionState()
+            model.probeExtension()
             model.refreshFolders()
         }
         .onReceive(statusTimer) { _ in
-            model.refreshExtensionState()
+            model.pollExtensionStatus()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            model.refreshExtensionState()
+            // 用户刚从系统设置切回来是最该重新探测的时刻。
+            model.probeExtension()
             model.refreshFolders()
         }
         .alert("Operation Failed", isPresented: errorAlertBinding) {
@@ -159,21 +256,69 @@ struct SetupView: View {
     // MARK: - 第一步：启用扩展
 
     private var extensionStep: some View {
-        StepSection(
+        let isEnabled = model.extensionStatus == .enabled
+
+        return StepSection(
             number: 1,
             title: "Enable the Finder extension",
             subtitle: "The context menu is controlled by the system extension switch. You only need to turn it on once.",
             accessory: {
-                StatusBadge(isOn: model.isExtensionEnabled, onText: "Enabled", offText: "Not enabled")
+                StatusBadge(tone: model.extensionStatus.badgeTone, text: model.extensionStatus.badgeText)
             },
             content: {
-                Button(model.isExtensionEnabled ? "View in System Settings" : "Open System Settings to Enable") {
-                    model.openExtensionSettings()
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 8) {
+                        Button(isEnabled ? "View in System Settings" : "Open System Settings to Enable") {
+                            model.openExtensionSettings()
+                        }
+                        .controlSize(.large)
+                        .prominentIf(!isEnabled)
+
+                        Button("Check Again") {
+                            model.probeExtension()
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(.bordered)
+                    }
+
+                    // showExtensionManagementInterface() 只能打开设置页面,定位不到具体哪一栏,
+                    // 而这一栏的名字还随系统版本变过,所以把两种叫法都写出来。
+                    hintRow(
+                        "System Settings › General › Login Items & Extensions, then turn on LottieConverter under “File Providers” (older versions of macOS call it “Finder Extensions”).",
+                        icon: "gearshape"
+                    )
+
+                    if model.extensionStatus == .notDetected {
+                        // 探测不到时把多副本也一并提一句：这时没有握手回应可供判断，
+                        // 只能给建议，措辞是「如果有」而不是断言。
+                        hintRow(
+                            "If you already turned the switch on, click Check Again — the extension can take a few seconds to start. If this Mac has more than one copy of LottieConverter, keep only the one in your Applications folder.",
+                            icon: "clock"
+                        )
+                    }
+
+                    if model.respondingExtensionIsForeign {
+                        hintRow(
+                            "The Finder extension that responded belongs to a different copy of LottieConverter on this Mac. Keep only the copy in your Applications folder and delete the others, so the system switch applies to this one.",
+                            icon: "exclamationmark.triangle"
+                        )
+                    }
                 }
-                .controlSize(.large)
-                .prominentIf(!model.isExtensionEnabled)
             }
         )
+    }
+
+    private func hintRow(_ text: LocalizedStringKey, icon: String) -> some View {
+        HStack(alignment: .top, spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .frame(width: 12)
+            Text(text)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     // MARK: - 第二步：授权文件夹
@@ -184,10 +329,10 @@ struct SetupView: View {
             title: "Add the folders you want to use",
             subtitle: "The conversion menu only appears inside these folders and their subfolders.",
             accessory: {
+                // 这一步的判断出自 App 自己的记录，可以直接下结论。
                 StatusBadge(
-                    isOn: !model.folders.isEmpty,
-                    onText: "\(model.folders.count) added",
-                    offText: "None"
+                    tone: model.folders.isEmpty ? .warning : .positive,
+                    text: model.folders.isEmpty ? "None" : "\(model.folders.count) added"
                 )
             },
             content: {
@@ -346,22 +491,62 @@ private struct StepSection<Accessory: View, Content: View>: View {
 }
 
 private struct StatusBadge: View {
-    let isOn: Bool
-    let onText: LocalizedStringKey
-    let offText: LocalizedStringKey
+    /// 橙色留给「确定还没做」的步骤。探测不到扩展只能用灰色：
+    /// 那是「没能确认」，用警示色会把它讲成一条错误。
+    enum Tone {
+        case positive
+        case warning
+        case neutral
+    }
+
+    let tone: Tone
+    let text: LocalizedStringKey
 
     var body: some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(isOn ? Color.green : Color.orange)
+                .fill(dotColor)
                 .frame(width: 7, height: 7)
-            Text(isOn ? onText : offText)
+            Text(text)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(Capsule().fill(Color(nsColor: .quaternaryLabelColor).opacity(0.4)))
+    }
+
+    private var dotColor: Color {
+        switch tone {
+        case .positive:
+            Color.green
+        case .warning:
+            Color.orange
+        case .neutral:
+            Color(nsColor: .tertiaryLabelColor)
+        }
+    }
+}
+
+private extension ExtensionStatus {
+    var badgeTone: StatusBadge.Tone {
+        switch self {
+        case .enabled:
+            .positive
+        case .checking, .notDetected:
+            .neutral
+        }
+    }
+
+    var badgeText: LocalizedStringKey {
+        switch self {
+        case .checking:
+            "Checking…"
+        case .enabled:
+            "Enabled"
+        case .notDetected:
+            "Not detected"
+        }
     }
 }
 

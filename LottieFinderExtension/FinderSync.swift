@@ -19,12 +19,14 @@ final class FinderSync: FIFinderSync {
     private let controller = FIFinderSyncController.default()
     private let store = AuthorizedFolderStore.shared
     private let taskQueue = ConversionTaskQueue.shared
+    private let heartbeatResponder = ExtensionHeartbeat.Responder()
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.zhoujianping.LottieFinderExtension",
         category: "FinderSync"
     )
 
     private var authorizedPaths: [String] = []
+    private var hasAppliedDirectoryURLs = false
     private var pendingSelection: [URL] = []
 
     override init() {
@@ -32,10 +34,15 @@ final class FinderSync: FIFinderSync {
 
         reloadAuthorizedPaths()
 
+        // 宿主可能在本进程被系统拉起之前就写下了 Ping，那一次写入不会再触发下面的目录监听，
+        // 所以启动时先主动应答一次，宿主界面才能立刻显示成已启用。
+        heartbeatResponder.respondIfPinged()
+
         // 用户在宿主 App 里增删授权后立即跟进，不用重启 Finder。
         store.startObservingChanges { [weak self] in
             DispatchQueue.main.async {
                 self?.reloadAuthorizedPaths()
+                self?.heartbeatResponder.respondIfPinged()
             }
         }
     }
@@ -104,17 +111,26 @@ final class FinderSync: FIFinderSync {
     // MARK: - 菜单判断
 
     private func reloadAuthorizedPaths() {
-        authorizedPaths = store.authorizedPaths().map {
+        let reloadedPaths = store.authorizedPaths().map {
             URL(fileURLWithPath: $0).standardizedFileURL.path
         }
 
+        // 心跳文件的读写同样会触发容器目录监听。授权列表没变就别再赋一遍 directoryURLs，
+        // 那会让 Finder 重新注册一次监视范围，纯属白做。
+        guard !hasAppliedDirectoryURLs || reloadedPaths != authorizedPaths else {
+            return
+        }
+
+        hasAppliedDirectoryURLs = true
+        authorizedPaths = reloadedPaths
+
         // 授权目录之外不需要被回调，但一个都没授权时仍监控主目录，
         // 好让上面那个引导菜单有机会出现。
-        controller.directoryURLs = authorizedPaths.isEmpty
+        controller.directoryURLs = reloadedPaths.isEmpty
             ? [FileHelper.realUserHomeURL]
-            : Set(authorizedPaths.map { URL(fileURLWithPath: $0, isDirectory: true) })
+            : Set(reloadedPaths.map { URL(fileURLWithPath: $0, isDirectory: true) })
 
-        logger.info("已授权目录数量: \(self.authorizedPaths.count, privacy: .public)")
+        logger.info("已授权目录数量: \(reloadedPaths.count, privacy: .public)")
     }
 
     private func isWithinAuthorizedPaths(_ url: URL) -> Bool {
